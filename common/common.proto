@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package messenger.common;
+
+option csharp_namespace = "Messenger.Proto.Common";
+
+// Пагинация — используется во всех сервисах
+message PageRequest {
+  int32 page     = 1; // номер страницы, с 1
+  int32 page_size = 2; // размер страницы, макс 100
+}
+
+message PageMeta {
+  int32 page       = 1;
+  int32 page_size  = 2;
+  int32 total      = 3; // всего записей
+  bool  has_next   = 4;
+}
+
+// Стандартный пустой ответ с результатом операции
+message OperationResult {
+  bool   success = 1;
+  string error   = 2; // пусто если success = true
+}

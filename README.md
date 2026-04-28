@@ -1,11 +1,11 @@
-# messenger-proto
+# proto
 
 Shared контракты для всех сервисов мессенджера.
 
 ## Структура
 
 ```
-messenger-proto/
+proto/
 ├── common/
 │   ├── common.proto      # PageRequest, PageMeta, OperationResult
 │   └── events.proto      # RabbitMQ event типы
@@ -22,7 +22,7 @@ messenger-proto/
 
 ### Подключение как submodule
 ```bash
-git submodule add https://github.com/your-org/messenger-proto proto
+git submodule add https://github.com/your-org/proto proto
 ```
 
 ### .csproj — добавить Protobuf items

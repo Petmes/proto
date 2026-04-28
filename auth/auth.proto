@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package messenger.auth;
+
+option csharp_namespace = "Messenger.Proto.Auth";
+
+// ─── Сервис ───────────────────────────────────────────────────────────────────
+
+service AuthService {
+  // Публичные — вызываются без JWT
+  rpc Register    (RegisterRequest)     returns (AuthResponse);
+  rpc Login       (LoginRequest)        returns (AuthResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (AuthResponse);
+
+  // Внутренний — вызывается только Gateway
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+
+  // Авторизованный — требует JWT
+  rpc Logout      (LogoutRequest)       returns (LogoutResponse);
+}
+
+// ─── Register ─────────────────────────────────────────────────────────────────
+
+message RegisterRequest {
+  string email    = 1; // уникальный
+  string password = 2; // min 8 символов, валидация на сервисе
+  string username = 3; // уникальный, только [a-z0-9_]
+}
+
+// ─── Login ────────────────────────────────────────────────────────────────────
+
+message LoginRequest {
+  string email    = 1;
+  string password = 2;
+}
+
+// ─── Refresh ──────────────────────────────────────────────────────────────────
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+// ─── Общий ответ Auth ─────────────────────────────────────────────────────────
+
+message AuthResponse {
+  bool   success       = 1;
+  string error         = 2; // пусто если success = true
+
+  // Заполнены при success = true
+  string access_token  = 3; // JWT, TTL 15 мин
+  string refresh_token = 4; // TTL 30 дней
+  int64  expires_at    = 5; // unix timestamp истечения access_token
+  string user_id       = 6; // UUID пользователя
+}
+
+// ─── ValidateToken ────────────────────────────────────────────────────────────
+
+// Вызывается Gateway на каждый входящий запрос
+message ValidateTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateTokenResponse {
+  bool   valid   = 1;
+  string user_id = 2; // UUID, заполнен если valid = true
+  string email   = 3;
+  string error   = 4; // причина если valid = false
+}
+
+// ─── Logout ───────────────────────────────────────────────────────────────────
+
+message LogoutRequest {
+  string refresh_token = 1; // инвалидировать конкретную сессию
+}
+
+message LogoutResponse {
+  bool success = 1;
+}

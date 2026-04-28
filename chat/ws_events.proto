@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package messenger.ws;
+
+option csharp_namespace = "Messenger.Proto.Ws";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WebSocket контракты
+//
+// Эти типы НЕ используются как gRPC сервис.
+// Они документируют JSON-структуры WebSocket событий
+// которыми обмениваются клиент и Chat Service.
+//
+// Транспорт: WebSocket (текстовые фреймы, JSON сериализация)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── Входящие события (Client → Server) ──────────────────────────────────────
+
+enum ClientEventType {
+  CLIENT_UNKNOWN      = 0;
+  CLIENT_SEND_MESSAGE = 1; // отправить сообщение
+  CLIENT_READ         = 2; // пользователь прочитал сообщение
+  CLIENT_HEARTBEAT    = 3; // ping каждые 15s, поддерживает online-статус
+}
+
+message ClientEvent {
+  ClientEventType type = 1;
+
+  oneof payload {
+    ClientSendMessage send    = 2;
+    ClientReadMessage read    = 3;
+    ClientHeartbeat   heartbeat = 4;
+  }
+}
+
+message ClientSendMessage {
+  string to_user_id = 1;
+  string body       = 2;
+  string client_msg_id = 3; // идемпотентность: UUID генерирует клиент
+                             // если сообщение дошло дважды — дубль игнорируется
+}
+
+message ClientReadMessage {
+  string message_id = 1; // ObjectId прочитанного сообщения
+  string conv_id    = 2;
+}
+
+message ClientHeartbeat {
+  int64 timestamp = 1; // unix ms
+}
+
+// ─── Исходящие события (Server → Client) ─────────────────────────────────────
+
+enum ServerEventType {
+  SERVER_UNKNOWN           = 0;
+  SERVER_MESSAGE_RECEIVED  = 1; // новое входящее сообщение
+  SERVER_MESSAGE_SENT_ACK  = 2; // подтверждение отправки (echo отправителю)
+  SERVER_STATUS_UPDATED    = 3; // статус сообщения изменился
+  SERVER_USER_ONLINE       = 4; // собеседник появился онлайн
+  SERVER_USER_OFFLINE      = 5; // собеседник ушёл офлайн
+  SERVER_ERROR             = 6; // ошибка обработки события
+}
+
+message ServerEvent {
+  ServerEventType type = 1;
+
+  oneof payload {
+    ServerMessageReceived message_received = 2;
+    ServerMessageSentAck  message_sent_ack = 3;
+    ServerStatusUpdated   status_updated   = 4;
+    ServerUserOnline      user_online      = 5;
+    ServerUserOffline     user_offline     = 6;
+    ServerError           error            = 7;
+  }
+}
+
+message ServerMessageReceived {
+  string message_id    = 1;
+  string conv_id       = 2;
+  string from_user_id  = 3;
+  string body          = 4;
+  int64  created_at    = 5;
+}
+
+message ServerMessageSentAck {
+  string client_msg_id = 1; // эхо client_msg_id из ClientSendMessage
+  string message_id    = 2; // серверный ObjectId
+  string conv_id       = 3;
+  int64  created_at    = 4;
+}
+
+message ServerStatusUpdated {
+  string message_id = 1;
+  string status     = 2; // "delivered" | "read"
+}
+
+message ServerUserOnline {
+  string user_id = 1;
+}
+
+message ServerUserOffline {
+  string user_id  = 1;
+  int64  last_seen = 2; // unix ms
+}
+
+message ServerError {
+  string code    = 1; // "INVALID_PAYLOAD" | "AUTH_FAILED" | "MESSAGE_TOO_LONG"
+  string message = 2;
+}

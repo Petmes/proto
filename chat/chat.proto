@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package messenger.chat;
+
+import "common/common.proto";
+
+option csharp_namespace = "Messenger.Proto.Chat";
+
+// ─── Сервис ───────────────────────────────────────────────────────────────────
+
+service ChatService {
+  // Сообщения
+  rpc SendMessage      (SendMessageRequest)       returns (SendMessageResponse);
+  rpc GetHistory       (GetHistoryRequest)        returns (GetHistoryResponse);
+  rpc UpdateMessageStatus(UpdateStatusRequest)    returns (messenger.common.OperationResult);
+
+  // Диалоги
+  rpc GetConversations (GetConversationsRequest)  returns (GetConversationsResponse);
+  rpc GetConversation  (GetConversationRequest)   returns (ConversationResponse);
+}
+
+// ─── Модели ───────────────────────────────────────────────────────────────────
+
+enum MessageStatus {
+  SENT      = 0; // сохранено в Mongo
+  DELIVERED = 1; // доставлено по WS получателю
+  READ      = 2; // получатель открыл чат
+}
+
+message Message {
+  string        id           = 1; // MongoDB ObjectId как строка
+  string        conv_id      = 2; // "{uuid_a}:{uuid_b}" — sorted
+  string        from_user_id = 3;
+  string        to_user_id   = 4;
+  string        body         = 5;
+  MessageStatus status       = 6;
+  int64         created_at   = 7; // unix timestamp ms
+  int64         updated_at   = 8;
+}
+
+message Conversation {
+  string  id                  = 1; // conv_id
+  string  peer_user_id        = 2; // собеседник (с точки зрения запрашивающего)
+  string  last_message_body   = 3; // превью
+  int64   last_message_at     = 4;
+  MessageStatus last_status   = 5;
+  int32   unread_count        = 6;
+}
+
+// ─── SendMessage ──────────────────────────────────────────────────────────────
+
+message SendMessageRequest {
+  string from_user_id = 1; // из JWT на Gateway
+  string to_user_id   = 2;
+  string body         = 3; // max 4096 символов
+}
+
+message SendMessageResponse {
+  bool    success    = 1;
+  string  error      = 2;
+  Message message    = 3; // сохранённое сообщение со статусом
+}
+
+// ─── GetHistory ───────────────────────────────────────────────────────────────
+
+message GetHistoryRequest {
+  string conv_id    = 1;
+  string user_id    = 2;           // для проверки доступа
+  string before_id  = 3;           // курсор — ObjectId последнего загруженного сообщения
+                                   // пусто = с самого нового
+  int32  limit      = 4;           // макс 50
+}
+
+message GetHistoryResponse {
+  bool             success  = 1;
+  string           error    = 2;
+  repeated Message messages = 3;   // отсортированы новые → старые
+  bool             has_more = 4;   // есть ли ещё сообщения
+  string           next_before_id = 5; // курсор для следующей страницы
+}
+
+// ─── UpdateMessageStatus ──────────────────────────────────────────────────────
+
+// Вызывается Chat Service внутренне (WS событие от клиента)
+// и также доступен через Gateway для явного подтверждения
+message UpdateStatusRequest {
+  string        message_id = 1;
+  string        user_id    = 2; // должен быть to_user_id сообщения
+  MessageStatus status     = 3; // DELIVERED или READ
+}
+
+// ─── GetConversations ─────────────────────────────────────────────────────────
+
+message GetConversationsRequest {
+  string                   user_id = 1;
+  messenger.common.PageRequest page   = 2;
+}
+
+message GetConversationsResponse {
+  bool                      success       = 1;
+  string                    error         = 2;
+  repeated Conversation     conversations = 3;
+  messenger.common.PageMeta meta          = 4;
+}
+
+// ─── GetConversation ──────────────────────────────────────────────────────────
+
+message GetConversationRequest {
+  string conv_id = 1;
+  string user_id = 2; // проверка доступа
+}
+
+message ConversationResponse {
+  bool         success      = 1;
+  string       error        = 2;
+  Conversation conversation = 3;
+}

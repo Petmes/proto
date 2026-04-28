@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package messenger.events;
+
+option csharp_namespace = "Messenger.Proto.Events";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RabbitMQ event контракты
+//
+// Exchange: messenger.events (topic)
+// Сериализация: JSON (System.Text.Json)
+//
+// Routing keys:
+//   message.sent        — сообщение сохранено в Mongo
+//   message.delivered   — доставлено по WS
+//   message.read        — прочитано получателем
+//   user.online         — пользователь подключился
+//   user.offline        — пользователь отключился
+// ─────────────────────────────────────────────────────────────────────────────
+
+// routing key: message.sent
+message MessageSentEvent {
+  string message_id    = 1;
+  string conv_id       = 2;
+  string from_user_id  = 3;
+  string to_user_id    = 4;
+  string body          = 5;
+  int64  created_at    = 6; // unix ms
+}
+
+// routing key: message.delivered
+message MessageDeliveredEvent {
+  string message_id   = 1;
+  string conv_id      = 2;
+  string to_user_id   = 3; // кому доставлено
+  int64  delivered_at = 4;
+}
+
+// routing key: message.read
+message MessageReadEvent {
+  string message_id = 1;
+  string conv_id    = 2;
+  string read_by    = 3; // user_id читателя
+  int64  read_at    = 4;
+}
+
+// routing key: user.online
+message UserOnlineEvent {
+  string user_id      = 1;
+  int64  connected_at = 2;
+}
+
+// routing key: user.offline
+message UserOfflineEvent {
+  string user_id         = 1;
+  int64  disconnected_at = 2;
+}
